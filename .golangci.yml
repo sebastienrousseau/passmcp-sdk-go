@@ -1,0 +1,56 @@
+# SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastian.rousseau@gmail.com>
+# SPDX-License-Identifier: Apache-2.0
+
+version: "2"
+linters:
+  default: standard
+  enable:
+    - revive
+    # An SDK that parses what a peer sends and carries bearer tokens gets
+    # the security and correctness linters, not just the standard set.
+    - gosec
+    - errorlint
+    - bodyclose
+    - noctx
+    - nilerr
+    - copyloopvar
+    - makezero
+    # Complexity ceilings. gocyclo, gocognit and funlen are configured
+    # below but not enabled here: scripts/complexity.sh (make complexity)
+    # runs them against the committed baseline of functions already over
+    # the portfolio ceilings, which may only shrink. Enabling them here
+    # would fail on that backlog, and silencing it would take a
+    # suppression per function.
+    - nestif
+    - maintidx
+  settings:
+    gocyclo:
+      min-complexity: 10
+    gocognit:
+      min-complexity: 15
+    nestif:
+      min-complexity: 5
+    funlen:
+      lines: 60
+      statements: 50
+    maintidx:
+      under: 20
+    revive:
+      rules:
+        - name: exported
+          arguments: ["checkPrivateReceivers", "disableStutteringCheck"]
+    gosec:
+      excludes:
+        # G104 duplicates errcheck, which is already in the standard set.
+        - G104
+  exclusions:
+    rules:
+      - path: _test\.go
+        linters: [errcheck, revive, gosec, bodyclose, noctx]
+      # A table-driven test is long by design; the ceilings are for code
+      # that runs.
+      - path: _test\.go
+        linters: [gocyclo, gocognit, nestif, funlen, maintidx]
+formatters:
+  enable:
+    - gofmt

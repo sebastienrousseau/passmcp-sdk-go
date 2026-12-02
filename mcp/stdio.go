@@ -91,7 +91,10 @@ func NewStdioStreamTransport(r io.Reader, w io.Writer) *StdioTransport {
 // NewStdioCommandTransport spawns command with args connected over stdin/stdout
 // pipes for full client-server stdio sessions without network sockets.
 func NewStdioCommandTransport(ctx context.Context, command string, args ...string) (*StdioTransport, error) {
-	cmd := exec.CommandContext(ctx, command, args...)
+	// Spawning the caller's server command is what this constructor is
+	// for; the command comes from the program using the SDK, not from a
+	// peer.
+	cmd := exec.CommandContext(ctx, command, args...) //nolint:gosec // G204: the caller names the server to spawn
 	stdinPipe, err := cmd.StdinPipe()
 	if err != nil {
 		return nil, fmt.Errorf("mcp: stdio stdin pipe: %w", err)

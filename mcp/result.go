@@ -3,7 +3,10 @@
 
 package mcp
 
-import "encoding/json"
+import (
+	"bytes"
+	"encoding/json"
+)
 
 // ResultTypeComplete is the 2026-07-28 resultType of a finished result.
 const ResultTypeComplete = "complete"
@@ -23,9 +26,14 @@ func (s *Server) stampResult(method string, res any) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	var obj map[string]json.RawMessage
-	if err := json.Unmarshal(raw, &obj); err != nil || obj == nil {
+	// Only an object result can carry resultType and _meta; anything else
+	// (null, an array) is returned as the handler shaped it.
+	if !bytes.HasPrefix(raw, []byte("{")) {
 		return res, nil
+	}
+	var obj map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &obj); err != nil {
+		return nil, err
 	}
 	if _, ok := obj["resultType"]; !ok {
 		obj["resultType"] = json.RawMessage(`"` + ResultTypeComplete + `"`)
