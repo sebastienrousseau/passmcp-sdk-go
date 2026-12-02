@@ -16,7 +16,7 @@ import (
 )
 
 func main() {
-	srv := mcp.NewServer(mcp.ServerInfo{Name: "billing", Version: "0.0.10"})
+	srv := mcp.NewServer(mcp.ServerInfo{Name: "billing", Version: "0.0.11"})
 	srv.RegisterTool(mcp.Tool{
 		Name:        "health",
 		Description: "Read-only service health check",
