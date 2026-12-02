@@ -24,6 +24,13 @@ release stream with its first signed tag.
   `gh attestation verify <file> --owner sebastienrousseau`. Releases
   before this one carry no assets.
 
+- **ClusterFuzzLite fuzzes every pull request**: the three native Go fuzz
+  targets `make fuzz` runs are built with libFuzzer and AddressSanitizer
+  in OSS-Fuzz's Go image (`.clusterfuzzlite/`) and fuzzed for five minutes
+  in code-change mode by `.github/workflows/cflite_pr.yml`. The CI
+  dependencies this adds, and the release provenance action, are recorded
+  in [ADR 0002](docs/adr/0002-ci-dependencies-fuzzing-and-provenance.md).
+
 ### Fixed
 
 - **Every `2026-07-28` result carries `resultType`**: `server/discover`
