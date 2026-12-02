@@ -28,6 +28,7 @@ The maintainer approved these on 2026-12-02:
 |---|---|---|---|
 | `google/clusterfuzzlite/actions/build_fuzzers` and `run_fuzzers` | `.github/workflows/cflite_pr.yml` | commit `884713a6c30a92e5e8544c39945cd7cb630abcd1` (tag `v1`) | Google |
 | `gcr.io/oss-fuzz-base/base-builder-go` | `.clusterfuzzlite/Dockerfile` | digest `sha256:e94852ea…dbe2f0` | Google (OSS-Fuzz) |
+| `github.com/AdamKorcz/go-118-fuzz-build/testing` | `.clusterfuzzlite/build.sh`, inside the build image only | `v0.0.0-20250520111509-a70c2aa677fa`, the builder version the image ships | OSS-Fuzz maintainer (AdamKorcz) |
 | `actions/attest-build-provenance` | `.github/workflows/release.yml` | commit `4d101475d8b20a2381f78447822ac1eab6504dd8` (`v4.2.2`) | GitHub |
 
 ClusterFuzzLite is the fuzzing engine because Google recommends it for
@@ -46,4 +47,9 @@ and for CI.
   digest; pinning the action commit is the control this repository has.
 - The workflow token stays read-only (`contents: read`); no SARIF upload and
   no storage repository are configured.
-- No runtime or module dependency is added: `go.mod` is unchanged.
+- No runtime or module dependency is added: `go.mod` is unchanged. The
+  fuzz builder's testing shim is required only inside the build image,
+  because OSS-Fuzz's Go builder links each target against it; it ships
+  with ClusterFuzzLite's Go support and is approved with it.
+- The fuzz targets are in-package tests (`package mcp`, not `mcp_test`),
+  because the builder cannot compile an external test package.

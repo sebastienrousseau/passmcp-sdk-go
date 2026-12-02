@@ -1,14 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastian.rousseau@gmail.com>
 // SPDX-License-Identifier: Apache-2.0
 
-package mcp_test
+package mcp
 
 import (
 	"context"
 	"encoding/json"
 	"testing"
-
-	"satellion.com/passmcp-sdk-go/mcp"
 )
 
 // FuzzHandleJSON feeds arbitrary bytes to the JSON-RPC entry point every
@@ -27,13 +25,13 @@ func FuzzHandleJSON(f *testing.F) {
 	} {
 		f.Add([]byte(seed))
 	}
-	srv := mcp.NewServer(mcp.ServerInfo{Name: "fuzz", Version: "0.0.0"})
-	srv.RegisterTool(mcp.Tool{
+	srv := NewServer(ServerInfo{Name: "fuzz", Version: "0.0.0"})
+	srv.RegisterTool(Tool{
 		Name:        "echo",
 		InputSchema: map[string]any{"type": "object"},
-	}, func(_ context.Context, args map[string]any) (mcp.CallToolResult, error) {
+	}, func(_ context.Context, args map[string]any) (CallToolResult, error) {
 		text, _ := args["text"].(string)
-		return mcp.TextResult(text), nil
+		return TextResult(text), nil
 	})
 	f.Fuzz(func(t *testing.T, raw []byte) {
 		out, err := srv.HandleJSON(context.Background(), raw)

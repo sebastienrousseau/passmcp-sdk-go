@@ -1,12 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastian.rousseau@gmail.com>
 // SPDX-License-Identifier: Apache-2.0
 
-package oauth_test
+package oauth
 
 import (
 	"testing"
-
-	"satellion.com/passmcp-sdk-go/oauth"
 )
 
 // FuzzParseWWWAuthenticate parses header values a server chooses. It must
@@ -19,10 +17,10 @@ func FuzzParseWWWAuthenticate(f *testing.F) {
 	f.Add(`Basic realm="x"`)
 	f.Add(`Bearer scope="unterminated`)
 	f.Fuzz(func(t *testing.T, header string) {
-		_, _ = oauth.ParseWWWAuthenticate(header)
+		_, _ = ParseWWWAuthenticate(header)
 
-		want := oauth.BearerChallenge{Scope: header, ErrorDescription: header}
-		got, err := oauth.ParseWWWAuthenticate(want.HeaderValue())
+		want := BearerChallenge{Scope: header, ErrorDescription: header}
+		got, err := ParseWWWAuthenticate(want.HeaderValue())
 		if err != nil {
 			t.Fatalf("formatted challenge does not parse: %v: %q", err, want.HeaderValue())
 		}
