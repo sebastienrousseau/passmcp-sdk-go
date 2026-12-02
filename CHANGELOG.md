@@ -14,6 +14,16 @@ release stream with its first signed tag.
 
 ## [Unreleased]
 
+### Added
+
+- **Releases carry the source archive, its checksums and SLSA
+  provenance**: each GitHub release now attaches
+  `passmcp-sdk-go-<version>.tar.gz`, `checksums.txt` and
+  `checksums.txt.intoto.jsonl`, the build provenance for both. Check an
+  archive with
+  `gh attestation verify <file> --owner sebastienrousseau`. Releases
+  before this one carry no assets.
+
 ### Fixed
 
 - **Every `2026-07-28` result carries `resultType`**: `server/discover`
