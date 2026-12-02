@@ -21,3 +21,11 @@ updates:
       github-actions:
         patterns:
           - "*"
+  # The ClusterFuzzLite build image, pinned by digest in
+  # .clusterfuzzlite/Dockerfile.
+  - package-ecosystem: "docker"
+    directory: "/.clusterfuzzlite"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "chore(deps)"
