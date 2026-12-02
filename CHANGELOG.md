@@ -52,6 +52,13 @@ release stream with its first signed tag.
   `2026-07-28` client, which has no session, could not call the server.
   Requests carrying `2026-07-28` `_meta` now bypass the session check and get
   no session id; handshake-revision clients keep the session lifecycle.
+- **Authorization server issuer compared exactly**:
+  `oauth.ValidateAuthorizationServerMetadata` trimmed trailing slashes before
+  comparing the metadata `issuer` with the expected one, so
+  `https://as.example.com/tenant/` matched `https://as.example.com/tenant`.
+  RFC 8414 requires them to be identical; the comparison is now exact. A
+  caller that relied on the normalisation must pass the issuer exactly as the
+  authorization server publishes it.
 
 ## [0.0.10] - 2026-11-13
 
