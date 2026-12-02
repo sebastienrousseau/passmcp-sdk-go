@@ -263,7 +263,11 @@ func (s *Server) HandleJSON(ctx context.Context, raw []byte) ([]byte, error) {
 	if rpcErr != nil {
 		return marshalError(req.ID, rpcErr.Code, rpcErr.Message, rpcErr.Data)
 	}
-	return json.Marshal(rpcResponse{JSONRPC: "2.0", ID: req.ID, Result: res})
+	stamped, err := s.stampResult(req.Method, res)
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(rpcResponse{JSONRPC: "2.0", ID: req.ID, Result: stamped})
 }
 
 func (s *Server) dispatch(ctx context.Context, method string, params json.RawMessage) (any, *RPCError) {

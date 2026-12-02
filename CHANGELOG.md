@@ -14,6 +14,14 @@ release stream with its first signed tag.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Every `2026-07-28` result carries `resultType`**: `server/discover`
+  answered `resultType: "discover"`, a value no revision defines, and
+  `tools/call`, `resources/read` and `prompts/get` results carried none.
+  Every result now carries `"complete"` unless the handler set its own.
+  Results of the removed `initialize` and `ping` keep their older shape.
+
 ## [0.0.10] - 2026-11-13
 
 ### Added

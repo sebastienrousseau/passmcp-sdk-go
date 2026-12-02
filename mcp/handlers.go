@@ -69,7 +69,7 @@ func (s *Server) handleDiscover() (DiscoverResult, *RPCError) {
 		meta = &DiscoverMeta{ServerInfo: &infoCopy, TTLMs: ttlMs, CacheScope: scope}
 	}
 	out := DiscoverResult{
-		ResultType:        "discover",
+		ResultType:        ResultTypeComplete,
 		ProtocolVersion:   s.revision,
 		SupportedVersions: []string{Revision20260728, Revision20251125, Revision20250618},
 		ServerInfo:        s.info,
