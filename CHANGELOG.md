@@ -24,6 +24,11 @@ release stream with its first signed tag.
 - **Every `2026-07-28` result names its server**: results carry
   `io.modelcontextprotocol/serverInfo` under `_meta`, as the revision
   recommends; only `server/discover` did before.
+- **The client sends the `_meta` every `2026-07-28` request requires**:
+  `io.modelcontextprotocol/protocolVersion` and
+  `io.modelcontextprotocol/clientCapabilities`, plus `clientInfo`. A
+  conforming server rejects a request without them. `initialize`, and
+  clients on an older revision, are unchanged.
 
 ## [0.0.10] - 2026-11-13
 

@@ -21,9 +21,12 @@ const (
 
 // SEP-2549 cache scope values and stateless metadata keys.
 const (
-	CacheScopePublic  = "public"
-	CacheScopePrivate = "private"
-	MetaServerInfo    = "io.modelcontextprotocol/serverInfo"
+	CacheScopePublic       = "public"
+	CacheScopePrivate      = "private"
+	MetaServerInfo         = "io.modelcontextprotocol/serverInfo"
+	MetaProtocolVersion    = "io.modelcontextprotocol/protocolVersion"
+	MetaClientCapabilities = "io.modelcontextprotocol/clientCapabilities"
+	MetaClientInfo         = "io.modelcontextprotocol/clientInfo"
 )
 
 // Standard JSON-RPC 2.0 and MCP error codes.
