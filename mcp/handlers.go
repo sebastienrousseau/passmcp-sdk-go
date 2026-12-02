@@ -31,11 +31,23 @@ func (s *Server) dispatchCatalog(ctx context.Context, method string, params json
 	}
 }
 
-func (s *Server) handleInitialize() InitializeResult {
+// handleInitialize answers the handshake. A 2026-07-28 server answers it
+// as a dual-era server: with a handshake revision, and from then on it
+// serves requests without _meta as that revision's traffic.
+func (s *Server) handleInitialize(params json.RawMessage) InitializeResult {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
+	version := s.revision
+	if version == Revision20260728 {
+		var p struct {
+			ProtocolVersion string `json:"protocolVersion"`
+		}
+		_ = json.Unmarshal(params, &p)
+		version = negotiateHandshake(p.ProtocolVersion)
+		s.legacyOpened.Store(true)
+	}
 	return InitializeResult{
-		ProtocolVersion: s.revision,
+		ProtocolVersion: version,
 		Capabilities:    s.capabilitiesLocked(),
 		ServerInfo:      s.info,
 		Instructions:    s.instructions,
@@ -65,16 +77,20 @@ func (s *Server) handleDiscover() (DiscoverResult, *RPCError) {
 	}
 	infoCopy := s.info
 	var meta *DiscoverMeta
+	var ttl *int
 	if hasHints {
 		meta = &DiscoverMeta{ServerInfo: &infoCopy, TTLMs: ttlMs, CacheScope: scope}
+		ttl = &ttlMs
 	}
 	out := DiscoverResult{
-		ResultType:        "discover",
+		ResultType:        ResultTypeComplete,
 		ProtocolVersion:   s.revision,
 		SupportedVersions: []string{Revision20260728, Revision20251125, Revision20250618},
 		ServerInfo:        s.info,
 		Capabilities:      s.capabilitiesLocked(),
 		Instructions:      s.instructions,
+		TTLMs:             ttl,
+		CacheScope:        scope,
 		Meta:              meta,
 	}
 	s.populateDiscoverListsLocked(&out)
@@ -234,7 +250,23 @@ func (s *Server) handleResourcesRead(ctx context.Context, params json.RawMessage
 	if err != nil {
 		return nil, &RPCError{Code: CodeInternalError, Message: err.Error()}
 	}
-	return ReadResourceResult{Contents: []ResourceContents{contents}}, nil
+	return s.readResult(contents)
+}
+
+// readResult wraps contents in a resources/read result carrying the
+// SEP-2549 cache hints a 2026-07-28 server states.
+func (s *Server) readResult(contents ResourceContents) (any, *RPCError) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	out := ReadResourceResult{Contents: []ResourceContents{contents}}
+	ttlMs, scope, hasHints, rpcErr := s.listHintsLocked()
+	if rpcErr != nil {
+		return nil, rpcErr
+	}
+	if hasHints {
+		out.TTLMs, out.CacheScope = &ttlMs, scope
+	}
+	return out, nil
 }
 
 func (s *Server) lookupResourceHandler(uri string) ResourceHandler {

@@ -30,12 +30,12 @@ jobs:
           persist-credentials: false
       - name: Set up Go from go.mod
         if: matrix.go == 'go.mod'
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
       - name: Set up stable Go
         if: matrix.go == 'stable'
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: stable
       - name: Test and example
@@ -55,7 +55,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Set up Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
       - name: Every package at or above 85% statement coverage
@@ -77,6 +77,24 @@ jobs:
           done < <(grep -E '^ok' coverage.log)
           exit "${failed}"
 
+  fuzz:
+    name: Fuzz
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: JSON-RPC entry point, Bearer challenge parser, attestation check
+        run: make fuzz FUZZTIME=30s
+
   lint-and-hygiene:
     name: Lint, REUSE, Family & Lockstep
     runs-on: ubuntu-latest
@@ -89,7 +107,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Set up Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
       - name: Installable without replace directive
@@ -104,6 +122,11 @@ jobs:
         with:
           version: v2.13.2
           args: ./...
+      # The action above put golangci-lint on PATH. The complexity linters
+      # run here, against the committed baseline; see
+      # scripts/complexity.sh.
+      - name: Complexity ceilings, against the baseline
+        run: make complexity
       - name: REUSE compliance
         uses: fsfe/reuse-action@676e2d560c9a403aa252096d99fcab3e1132b0f5 # v6.0.0
       - name: Family manifest & version lockstep

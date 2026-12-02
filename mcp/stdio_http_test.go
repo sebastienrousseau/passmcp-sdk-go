@@ -81,7 +81,7 @@ func TestSchemaAndPromptNegativeValidation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Discover: %v", err)
 	}
-	if disc.ResultType != "discover" || disc.Meta == nil || disc.Meta.TTLMs != 300000 ||
+	if disc.ResultType != mcp.ResultTypeComplete || disc.Meta == nil || disc.Meta.TTLMs != 300000 ||
 		disc.Meta.ServerInfo == nil || disc.Meta.ServerInfo.Name != "typed-srv" {
 		t.Fatalf("unexpected discover payload: %+v meta=%+v", disc, disc.Meta)
 	}

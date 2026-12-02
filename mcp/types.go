@@ -21,9 +21,12 @@ const (
 
 // SEP-2549 cache scope values and stateless metadata keys.
 const (
-	CacheScopePublic  = "public"
-	CacheScopePrivate = "private"
-	MetaServerInfo    = "io.modelcontextprotocol/serverInfo"
+	CacheScopePublic       = "public"
+	CacheScopePrivate      = "private"
+	MetaServerInfo         = "io.modelcontextprotocol/serverInfo"
+	MetaProtocolVersion    = "io.modelcontextprotocol/protocolVersion"
+	MetaClientCapabilities = "io.modelcontextprotocol/clientCapabilities"
+	MetaClientInfo         = "io.modelcontextprotocol/clientInfo"
 )
 
 // Standard JSON-RPC 2.0 and MCP error codes.
@@ -266,9 +269,12 @@ type ResourceContents struct {
 	Blob     string `json:"blob,omitempty"`
 }
 
-// ReadResourceResult is the response payload of resources/read.
+// ReadResourceResult is the response payload of resources/read. TTLMs and
+// CacheScope carry SEP-2549 cache hints on 2026-07-28.
 type ReadResourceResult struct {
-	Contents []ResourceContents `json:"contents"`
+	Contents   []ResourceContents `json:"contents"`
+	TTLMs      *int               `json:"ttlMs,omitempty"`
+	CacheScope string             `json:"cacheScope,omitempty"`
 }
 
 // PromptArgument describes a named argument accepted by a prompt.
@@ -315,7 +321,8 @@ type DiscoverMeta struct {
 	CacheScope string      `json:"cacheScope"`
 }
 
-// DiscoverResult is returned by stateless server/discover.
+// DiscoverResult is returned by stateless server/discover. TTLMs and
+// CacheScope carry SEP-2549 cache hints on 2026-07-28.
 type DiscoverResult struct {
 	ResultType        string             `json:"resultType,omitempty"`
 	ProtocolVersion   string             `json:"protocolVersion"`
@@ -327,6 +334,8 @@ type DiscoverResult struct {
 	Resources         []Resource         `json:"resources,omitempty"`
 	ResourceTemplates []ResourceTemplate `json:"resourceTemplates,omitempty"`
 	Prompts           []Prompt           `json:"prompts,omitempty"`
+	TTLMs             *int               `json:"ttlMs,omitempty"`
+	CacheScope        string             `json:"cacheScope,omitempty"`
 	Meta              *DiscoverMeta      `json:"_meta,omitempty"`
 }
 

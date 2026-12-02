@@ -278,7 +278,22 @@ func (c *Client) notify(ctx context.Context, method string) error {
 	return err
 }
 
-func (c *Client) call(ctx context.Context, method string, params any, dst any) error {
+// withRequestMeta adds the _meta every 2026-07-28 request must carry: the
+// protocol version and the client's capabilities, plus its identity. The
+// handshake revisions negotiate these once at initialize instead.
+func (c *Client) withRequestMeta(method string, params map[string]any) map[string]any {
+	if c.revision != Revision20260728 || method == "initialize" {
+		return params
+	}
+	params["_meta"] = map[string]any{
+		MetaProtocolVersion:    c.revision,
+		MetaClientCapabilities: map[string]any{},
+		MetaClientInfo:         c.clientInfo,
+	}
+	return params
+}
+
+func (c *Client) call(ctx context.Context, method string, params map[string]any, dst any) error {
 	if err := c.checkGate(); err != nil {
 		return err
 	}
@@ -287,7 +302,7 @@ func (c *Client) call(ctx context.Context, method string, params any, dst any) e
 		"jsonrpc": "2.0",
 		"id":      id,
 		"method":  method,
-		"params":  params,
+		"params":  c.withRequestMeta(method, params),
 	})
 	if err != nil {
 		return err

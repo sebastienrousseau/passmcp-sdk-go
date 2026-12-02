@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"strings"
 	"sync"
+	"sync/atomic"
 )
 
 // ToolHandler executes a registered MCP tool.
@@ -60,6 +61,12 @@ type Server struct {
 	resourceMetadataURL string
 	sessionsEnabled     bool
 	sessions            map[string]struct{}
+
+	// legacyOpened records that a client opened with initialize, which
+	// selects the handshake revisions for requests that carry no _meta.
+	// Over stdio one process serves one client; HTTP decides per request
+	// from MCP-Protocol-Version instead.
+	legacyOpened atomic.Bool
 
 	toolOrder     []string
 	tools         map[string]toolEntry
@@ -249,6 +256,12 @@ func (s *Server) hasSession(sid string) bool {
 // HandleJSON processes a single JSON-RPC 2.0 message. Notifications (requests
 // without an id) return nil, nil.
 func (s *Server) HandleJSON(ctx context.Context, raw []byte) ([]byte, error) {
+	return s.handleJSON(ctx, raw, false)
+}
+
+// handleJSON is HandleJSON; metaChecked skips the _meta check for a
+// request the HTTP binding has already validated against its headers.
+func (s *Server) handleJSON(ctx context.Context, raw []byte, metaChecked bool) ([]byte, error) {
 	var req rpcRequest
 	if err := json.Unmarshal(raw, &req); err != nil {
 		return marshalError(json.RawMessage("null"), CodeParseError, "Parse error", nil)
@@ -259,17 +272,26 @@ func (s *Server) HandleJSON(ctx context.Context, raw []byte) ([]byte, error) {
 	if len(req.ID) == 0 {
 		return nil, nil
 	}
+	if !metaChecked {
+		if rpcErr := s.requestMetaError(req.Method, req.Params, s.legacyOpened.Load()); rpcErr != nil {
+			return marshalError(req.ID, rpcErr.Code, rpcErr.Message, rpcErr.Data)
+		}
+	}
 	res, rpcErr := s.dispatch(ctx, req.Method, req.Params)
 	if rpcErr != nil {
 		return marshalError(req.ID, rpcErr.Code, rpcErr.Message, rpcErr.Data)
 	}
-	return json.Marshal(rpcResponse{JSONRPC: "2.0", ID: req.ID, Result: res})
+	stamped, err := s.stampResult(req.Method, res)
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(rpcResponse{JSONRPC: "2.0", ID: req.ID, Result: stamped})
 }
 
 func (s *Server) dispatch(ctx context.Context, method string, params json.RawMessage) (any, *RPCError) {
 	switch method {
 	case "initialize":
-		return s.handleInitialize(), nil
+		return s.handleInitialize(params), nil
 	case "notifications/initialized", "notifications/cancelled", "ping":
 		return map[string]any{}, nil
 	case "server/discover":

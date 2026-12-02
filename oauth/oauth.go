@@ -257,13 +257,15 @@ func AuthorizationServerMetadataURL(issuer string) (string, error) {
 }
 
 // ValidateAuthorizationServerMetadata enforces OAuth 2.1 requirements: HTTPS
-// issuer matching expectedIssuer (when non-empty), HTTPS authorization and
+// issuer identical to expectedIssuer (when non-empty), HTTPS authorization and
 // token endpoints, and S256 in code_challenge_methods_supported.
 func ValidateAuthorizationServerMetadata(meta AuthorizationServerMetadata, expectedIssuer string) error {
 	if _, err := parseHTTPSOnly(meta.Issuer); err != nil {
 		return fmt.Errorf("%w: issuer: %w", ErrInvalidAuthServerMeta, err)
 	}
-	if expectedIssuer != "" && strings.TrimRight(meta.Issuer, "/") != strings.TrimRight(expectedIssuer, "/") {
+	// RFC 8414 §3.3: the issuer must be identical to the one the metadata
+	// was fetched for. No trailing-slash or case normalisation.
+	if expectedIssuer != "" && meta.Issuer != expectedIssuer {
 		return fmt.Errorf("%w: issuer %q != expected %q", ErrInvalidAuthServerMeta, meta.Issuer, expectedIssuer)
 	}
 	if _, err := parseHTTPSOrLoopback(meta.AuthorizationEndpoint, ErrInvalidAuthServerMeta); err != nil {

@@ -1,0 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastian.rousseau@gmail.com>
+# SPDX-License-Identifier: Apache-2.0
+#
+# The functions and files over the complexity ceilings, and by how much.
+# Written by scripts/complexity.sh --update; it may only shrink.
+# <measure>	<path>	<function>	<value>
+gocyclo	mcp/origin.go	normalizeOrigin	12

@@ -122,9 +122,6 @@ func TestProtectedResourceAndAuthServerMetadata(t *testing.T) {
 		TokenEndpoint:                 "https://auth.example.com/token",
 		CodeChallengeMethodsSupported: []string{"S256"},
 	}
-	if err := oauth.ValidateAuthorizationServerMetadata(asm, "https://auth.example.com/tenant/"); err != nil {
-		t.Fatalf("ValidateAuthorizationServerMetadata valid: %v", err)
-	}
 	if err := oauth.ValidateAuthorizationServerMetadata(asm, "https://other.example.com"); !errors.Is(err, oauth.ErrInvalidAuthServerMeta) {
 		t.Fatalf("issuer mismatch: got %v", err)
 	}
@@ -132,5 +129,22 @@ func TestProtectedResourceAndAuthServerMetadata(t *testing.T) {
 	noS256.CodeChallengeMethodsSupported = []string{"plain"}
 	if err := oauth.ValidateAuthorizationServerMetadata(noS256, ""); !errors.Is(err, oauth.ErrInvalidAuthServerMeta) {
 		t.Fatalf("missing S256: got %v", err)
+	}
+}
+
+func TestAuthorizationServerIssuerComparedExactly(t *testing.T) {
+	asm := oauth.AuthorizationServerMetadata{
+		Issuer:                        "https://auth.example.com/tenant",
+		AuthorizationEndpoint:         "https://auth.example.com/authorize",
+		TokenEndpoint:                 "https://auth.example.com/token",
+		CodeChallengeMethodsSupported: []string{"S256"},
+	}
+	if err := oauth.ValidateAuthorizationServerMetadata(asm, "https://auth.example.com/tenant"); err != nil {
+		t.Fatalf("identical issuer: %v", err)
+	}
+	for _, expected := range []string{"https://auth.example.com/tenant/", "https://AUTH.example.com/tenant"} {
+		if err := oauth.ValidateAuthorizationServerMetadata(asm, expected); !errors.Is(err, oauth.ErrInvalidAuthServerMeta) {
+			t.Errorf("expected issuer %q: got %v, want ErrInvalidAuthServerMeta", expected, err)
+		}
 	}
 }
