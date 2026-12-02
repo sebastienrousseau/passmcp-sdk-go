@@ -122,6 +122,11 @@ jobs:
         with:
           version: v2.13.2
           args: ./...
+      # The action above put golangci-lint on PATH. The complexity linters
+      # run here, against the committed baseline; see
+      # scripts/complexity.sh.
+      - name: Complexity ceilings, against the baseline
+        run: make complexity
       - name: REUSE compliance
         uses: fsfe/reuse-action@676e2d560c9a403aa252096d99fcab3e1132b0f5 # v6.0.0
       - name: Family manifest & version lockstep

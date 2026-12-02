@@ -31,6 +31,17 @@ release stream with its first signed tag.
   dependencies this adds, and the release provenance action, are recorded
   in [ADR 0002](docs/adr/0002-ci-dependencies-fuzzing-and-provenance.md).
 
+- **Stricter static analysis**: a committed `.golangci.yml` adds
+  `gosec`, `errorlint`, `bodyclose`, `noctx`, `revive`, `nilerr`,
+  `copyloopvar`, `makezero`, `nestif` and `maintidx` to the standard set.
+  `make lint` and CI run it.
+- **Complexity ceilings with a baseline that only shrinks**: `make
+  complexity` (part of `make check` and CI) holds every function to
+  cyclomatic 10, cognitive 15 and 60 lines, and every file to 500 lines,
+  against `scripts/complexity-baseline.txt`. A new or worse offender fails;
+  an improvement fails until the baseline records it. One function is
+  recorded: `normalizeOrigin` (cyclomatic 12).
+
 ### Fixed
 
 - **Every `2026-07-28` result carries `resultType`**: `server/discover`

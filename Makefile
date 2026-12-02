@@ -3,9 +3,9 @@
 
 PASSMCP_BIN ?= /Users/seb/Code/Public/Go/passmcp/build/passmcp
 
-.PHONY: check test test-race lint fuzz reuse family lockstep example conformance
+.PHONY: check test test-race lint complexity fuzz reuse family lockstep example conformance
 
-check: test test-race lint fuzz reuse family lockstep example conformance
+check: test test-race lint complexity fuzz reuse family lockstep example conformance
 
 test:
 	go test -count=1 ./... -cover
@@ -16,6 +16,13 @@ test-race:
 lint:
 	@test -z "$$(gofmt -l .)" || (echo "gofmt needed:" && gofmt -l . && exit 1)
 	golangci-lint run ./...
+
+# The complexity ceilings (cyclomatic 10, cognitive 15, 60 lines per
+# function, 500 per file) against the committed baseline in
+# scripts/complexity-baseline.txt, which may only shrink.
+# scripts/complexity.sh --update records an improvement.
+complexity:
+	scripts/complexity.sh
 
 # Each fuzz target for FUZZTIME: the parsers that read what a peer sends.
 FUZZTIME ?= 10s
