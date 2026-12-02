@@ -166,7 +166,7 @@ func TestSEP2549CacheHintsValidationAndEmission(t *testing.T) {
 		return mcp.TextResult("ok"), nil
 	})
 
-	raw, err := srv.HandleJSON(context.Background(), []byte(`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`))
+	raw, err := srv.HandleJSON(context.Background(), []byte(`{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{`+statelessMeta+`}}`))
 	if err != nil {
 		t.Fatalf("HandleJSON: %v", err)
 	}
@@ -326,6 +326,7 @@ func checkOriginStatus(t *testing.T, h http.Handler, origin string, wantStatus i
 	t.Helper()
 	req := httptest.NewRequest(http.MethodPost, "https://mcp.example.com/mcp", bytes.NewBufferString(`{"jsonrpc":"2.0","id":1,"method":"ping"}`))
 	req.Header.Set("Origin", origin)
+	req.Header.Set(mcp.HeaderProtocolVersion, mcp.Revision20251125)
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 	if rec.Code != wantStatus {
@@ -336,6 +337,10 @@ func checkOriginStatus(t *testing.T, h http.Handler, origin string, wantStatus i
 func TestJSONRPCFramingAndOriginWrap(t *testing.T) {
 	srv := newFullFixtureServer()
 	ctx := context.Background()
+	// Open as a handshake-era client, so the framing cases need no _meta.
+	if _, err := mcp.NewClient(srv, mcp.WithClientRevision(mcp.Revision20251125)).Connect(ctx); err != nil {
+		t.Fatalf("Connect: %v", err)
+	}
 
 	cases := []struct {
 		payload  string

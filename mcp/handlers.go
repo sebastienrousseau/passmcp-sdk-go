@@ -31,11 +31,23 @@ func (s *Server) dispatchCatalog(ctx context.Context, method string, params json
 	}
 }
 
-func (s *Server) handleInitialize() InitializeResult {
+// handleInitialize answers the handshake. A 2026-07-28 server answers it
+// as a dual-era server: with a handshake revision, and from then on it
+// serves requests without _meta as that revision's traffic.
+func (s *Server) handleInitialize(params json.RawMessage) InitializeResult {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
+	version := s.revision
+	if version == Revision20260728 {
+		var p struct {
+			ProtocolVersion string `json:"protocolVersion"`
+		}
+		_ = json.Unmarshal(params, &p)
+		version = negotiateHandshake(p.ProtocolVersion)
+		s.legacyOpened.Store(true)
+	}
 	return InitializeResult{
-		ProtocolVersion: s.revision,
+		ProtocolVersion: version,
 		Capabilities:    s.capabilitiesLocked(),
 		ServerInfo:      s.info,
 		Instructions:    s.instructions,

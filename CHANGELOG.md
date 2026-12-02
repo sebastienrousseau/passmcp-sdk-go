@@ -44,8 +44,22 @@ release stream with its first signed tag.
   header, or by calling `server/discover`) but omits the protocol version or
   the client capabilities is answered `-32602`, with HTTP `400` over
   Streamable HTTP. The server used to answer it, assuming capabilities the
-  client never declared. Requests from handshake-revision clients, which
-  carry no `_meta`, are still served.
+  client never declared.
+- **Handshake-era traffic only after `initialize`**: a request without
+  `_meta` was served as a handshake-revision request whatever came before
+  it. As the `2026-07-28` backward-compatibility rules say, a dual-era
+  server selects the handshake revisions only when the client opens with
+  `initialize`: over stdio a request without `_meta` before `initialize` is
+  now answered `-32602`. `initialize` on a `2026-07-28` server now answers
+  with a handshake revision (the client's `2025-11-25` or `2025-06-18`,
+  else `2025-11-25`) instead of `2026-07-28`, which has no handshake.
+- **`MCP-Protocol-Version` is required over Streamable HTTP**: on a
+  `2026-07-28` server every POST but `initialize` must carry the header,
+  and it must match the `_meta` protocol version; otherwise the server
+  answers HTTP `400` with `-32020` (HeaderMismatch). A request whose header
+  names a handshake revision is served as that revision's traffic.
+  `HTTPTransport` now sends the header without `WithStatelessHeaders`: the
+  revision in the body's `_meta`, or after `initialize` the negotiated one.
 - **SEP-2549 cache hints on `server/discover` and `resources/read`**:
   `server/discover` stated `ttlMs` and `cacheScope` only under `_meta`, and
   `resources/read` stated neither. Both now carry them at the top level of the

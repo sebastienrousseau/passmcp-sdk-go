@@ -102,7 +102,7 @@ func (s *Server) servePOSTBody(w http.ResponseWriter, r *http.Request, body []by
 	if !s.enforceHTTPSession(w, r, req) {
 		return
 	}
-	resp, err := s.HandleJSON(r.Context(), body)
+	resp, err := s.handleJSON(r.Context(), body, true)
 	if err != nil {
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
@@ -123,6 +123,10 @@ func (s *Server) validateHTTPHeaders(w http.ResponseWriter, r *http.Request, req
 		writeJSONRPCError(w, http.StatusBadRequest, normalizeID(req.ID), CodeUnsupportedProtocolVersion, "unsupported MCP-Protocol-Version")
 		return false
 	}
+	if msg := s.versionHeaderProblem(hdrVer, req); msg != "" {
+		writeJSONRPCError(w, http.StatusBadRequest, normalizeID(req.ID), CodeHeaderMismatch, msg)
+		return false
+	}
 	hdrMethod := strings.TrimSpace(r.Header.Get(HeaderMethod))
 	if hdrMethod != "" && hdrMethod != req.Method {
 		writeJSONRPCError(w, http.StatusBadRequest, normalizeID(req.ID), CodeHeaderMismatch, "HeaderMismatch: MCP-Method disagrees with JSON-RPC method")
@@ -135,14 +139,34 @@ func (s *Server) validateHTTPHeaders(w http.ResponseWriter, r *http.Request, req
 	return true
 }
 
+// versionHeaderProblem returns why a 2026-07-28 server rejects a POST's
+// MCP-Protocol-Version header, or "". Every POST but the initialize that
+// opens a handshake-era client carries the header, and it names the same
+// revision as the body's _meta. This server serves no client older than
+// 2025-06-18, so a missing header is not read as 2025-03-26.
+func (s *Server) versionHeaderProblem(hdrVer string, req rpcRequest) string {
+	if s.Revision() != Revision20260728 || req.Method == "initialize" {
+		return ""
+	}
+	if hdrVer == "" {
+		return "HeaderMismatch: MCP-Protocol-Version is required"
+	}
+	if metaVer := metaProtocolVersion(req.Params); metaVer != "" && metaVer != hdrVer {
+		return "HeaderMismatch: MCP-Protocol-Version disagrees with _meta protocolVersion"
+	}
+	return ""
+}
+
 // validateRequestMeta answers HTTP 400 with -32602 for a 2026-07-28 request
-// whose params._meta lacks the protocol version or client capabilities.
+// whose params._meta lacks the protocol version or client capabilities. A
+// request whose header names a handshake revision is that era's traffic.
 func (s *Server) validateRequestMeta(w http.ResponseWriter, r *http.Request, req rpcRequest) bool {
 	if len(req.ID) == 0 {
 		return true
 	}
 	hdrVer := strings.TrimSpace(r.Header.Get(HeaderProtocolVersion))
-	if rpcErr := s.requestMetaError(req.Method, req.Params, hdrVer); rpcErr != nil {
+	legacy := hdrVer != "" && hdrVer != Revision20260728
+	if rpcErr := s.requestMetaError(req.Method, req.Params, legacy); rpcErr != nil {
 		writeJSONRPCError(w, http.StatusBadRequest, req.ID, rpcErr.Code, rpcErr.Message)
 		return false
 	}
@@ -233,6 +257,9 @@ type HTTPTransport struct {
 
 	mu        sync.RWMutex
 	sessionID string
+	// negotiated is the handshake revision an initialize response named;
+	// every later request carries it in MCP-Protocol-Version.
+	negotiated string
 }
 
 // NewHTTPTransport constructs a Streamable HTTP client transport.
@@ -277,7 +304,48 @@ func (t *HTTPTransport) HandleJSON(ctx context.Context, raw []byte) ([]byte, err
 	if err != nil {
 		return nil, err
 	}
-	return decodeHTTPResponse(resp, body)
+	out, err := decodeHTTPResponse(resp, body)
+	if err == nil {
+		t.recordNegotiated(raw, out)
+	}
+	return out, err
+}
+
+// recordNegotiated keeps the protocol version an initialize response names.
+func (t *HTTPTransport) recordNegotiated(raw, resp []byte) {
+	var peek rpcRequest
+	if json.Unmarshal(raw, &peek) != nil || peek.Method != "initialize" {
+		return
+	}
+	var env struct {
+		Result struct {
+			ProtocolVersion string `json:"protocolVersion"`
+		} `json:"result"`
+	}
+	if json.Unmarshal(resp, &env) == nil && env.Result.ProtocolVersion != "" {
+		t.mu.Lock()
+		t.negotiated = env.Result.ProtocolVersion
+		t.mu.Unlock()
+	}
+}
+
+// protocolVersionFor returns the MCP-Protocol-Version for an outgoing
+// message and whether it travels on the 2026-07-28 binding, which also
+// mirrors MCP-Method and Mcp-Name: the configured stateless revision, else
+// the revision the body's _meta names, else the negotiated one.
+func (t *HTTPTransport) protocolVersionFor(raw []byte) (string, bool) {
+	if t.statelessRevision != "" {
+		return t.statelessRevision, true
+	}
+	var peek rpcRequest
+	if json.Unmarshal(raw, &peek) == nil {
+		if v := metaProtocolVersion(peek.Params); v != "" {
+			return v, true
+		}
+	}
+	t.mu.RLock()
+	defer t.mu.RUnlock()
+	return t.negotiated, false
 }
 
 func (t *HTTPTransport) applyRequestHeaders(req *http.Request, raw []byte) {
@@ -289,8 +357,11 @@ func (t *HTTPTransport) applyRequestHeaders(req *http.Request, raw []byte) {
 	if sid := t.SessionID(); sid != "" {
 		req.Header.Set(HeaderSessionID, sid)
 	}
-	if t.statelessRevision != "" {
-		req.Header.Set(HeaderProtocolVersion, t.statelessRevision)
+	version, stateless := t.protocolVersionFor(raw)
+	if version != "" {
+		req.Header.Set(HeaderProtocolVersion, version)
+	}
+	if stateless {
 		setRoutingHeaders(req.Header, raw)
 	}
 }

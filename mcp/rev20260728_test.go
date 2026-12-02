@@ -165,7 +165,7 @@ func TestRev20260728RequestMissingMetaIsRejected(t *testing.T) {
 		{"no protocolVersion", `{"jsonrpc":"2.0","id":1,"method":"tools/list",` +
 			`"params":{"_meta":{"io.modelcontextprotocol/clientCapabilities":{}}}}`, mcp.CodeInvalidParams},
 		{"discover without _meta", `{"jsonrpc":"2.0","id":1,"method":"server/discover"}`, mcp.CodeInvalidParams},
-		{"handshake-era request", `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`, 0},
+		{"bare request before initialize", `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`, mcp.CodeInvalidParams},
 		{"handshake ping", `{"jsonrpc":"2.0","id":1,"method":"ping"}`, 0},
 		{"complete _meta", `{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{` + statelessMeta + `}}`, 0},
 	}
@@ -185,7 +185,8 @@ func TestRev20260728HTTPMissingMetaIs400(t *testing.T) {
 	srv := newRev20260728Server()
 	assertRawHTTPStatusAndCode(t, srv, "", `{"jsonrpc":"2.0","id":1,"method":"tools/list",`+
 		`"params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28"}}}`,
-		nil, http.StatusBadRequest, mcp.CodeInvalidParams)
+		map[string]string{mcp.HeaderProtocolVersion: mcp.Revision20260728},
+		http.StatusBadRequest, mcp.CodeInvalidParams)
 	assertRawHTTPStatusAndCode(t, srv, "", `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`,
 		map[string]string{mcp.HeaderProtocolVersion: mcp.Revision20260728},
 		http.StatusBadRequest, mcp.CodeInvalidParams)
@@ -267,11 +268,13 @@ func TestRev20260728StatelessRequestsBypassSessions(t *testing.T) {
 	mcp.WithSessions(true)(srv)
 	list := `{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{` + statelessMeta + `}}`
 	req := httptest.NewRequest(http.MethodPost, "https://mcp.example.com/mcp", strings.NewReader(list))
+	req.Header.Set(mcp.HeaderProtocolVersion, mcp.Revision20260728)
 	rec := httptest.NewRecorder()
 	srv.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK || rec.Header().Get(mcp.HeaderSessionID) != "" {
 		t.Fatalf("stateless tools/list: status %d, Mcp-Session-Id %q, body %s",
 			rec.Code, rec.Header().Get(mcp.HeaderSessionID), rec.Body.String())
 	}
-	assertRawHTTPStatus(t, srv, `{"jsonrpc":"2.0","id":2,"method":"tools/list"}`, nil, http.StatusNotFound)
+	assertRawHTTPStatus(t, srv, `{"jsonrpc":"2.0","id":2,"method":"tools/list"}`,
+		map[string]string{mcp.HeaderProtocolVersion: mcp.Revision20251125}, http.StatusNotFound)
 }
