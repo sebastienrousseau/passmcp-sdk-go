@@ -95,6 +95,9 @@ func (s *Server) servePOSTBody(w http.ResponseWriter, r *http.Request, body []by
 	if !s.validateHTTPHeaders(w, r, req) {
 		return
 	}
+	if !s.validateRequestMeta(w, r, req) {
+		return
+	}
 	if !s.enforceHTTPSession(w, r, req) {
 		return
 	}
@@ -122,6 +125,20 @@ func (s *Server) validateHTTPHeaders(w http.ResponseWriter, r *http.Request, req
 	hdrMethod := strings.TrimSpace(r.Header.Get(HeaderMethod))
 	if hdrMethod != "" && hdrMethod != req.Method {
 		writeJSONRPCError(w, http.StatusBadRequest, normalizeID(req.ID), CodeHeaderMismatch, "HeaderMismatch: MCP-Method disagrees with JSON-RPC method")
+		return false
+	}
+	return true
+}
+
+// validateRequestMeta answers HTTP 400 with -32602 for a 2026-07-28 request
+// whose params._meta lacks the protocol version or client capabilities.
+func (s *Server) validateRequestMeta(w http.ResponseWriter, r *http.Request, req rpcRequest) bool {
+	if len(req.ID) == 0 {
+		return true
+	}
+	hdrVer := strings.TrimSpace(r.Header.Get(HeaderProtocolVersion))
+	if rpcErr := s.requestMetaError(req.Method, req.Params, hdrVer); rpcErr != nil {
+		writeJSONRPCError(w, http.StatusBadRequest, req.ID, rpcErr.Code, rpcErr.Message)
 		return false
 	}
 	return true

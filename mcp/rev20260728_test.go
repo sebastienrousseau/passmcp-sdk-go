@@ -6,6 +6,7 @@ package mcp_test
 import (
 	"context"
 	"encoding/json"
+	"net/http"
 	"testing"
 
 	"satellion.com/passmcp-sdk-go/mcp"
@@ -131,4 +132,59 @@ func TestRev20260728ClientSendsRequiredMeta(t *testing.T) {
 	if meta := requestMeta(legacy.requests[0]); meta != nil {
 		t.Errorf("handshake initialize carries _meta %v", meta)
 	}
+}
+
+func rpcErrorCode(t *testing.T, srv *mcp.Server, body string) int {
+	t.Helper()
+	raw, err := srv.HandleJSON(context.Background(), []byte(body))
+	if err != nil {
+		t.Fatalf("HandleJSON: %v", err)
+	}
+	var env struct {
+		Error *mcp.RPCError `json:"error"`
+	}
+	if err := json.Unmarshal(raw, &env); err != nil {
+		t.Fatalf("decode %s: %v", raw, err)
+	}
+	if env.Error == nil {
+		return 0
+	}
+	return env.Error.Code
+}
+
+func TestRev20260728RequestMissingMetaIsRejected(t *testing.T) {
+	srv := newRev20260728Server()
+	cases := []struct {
+		name, body string
+		want       int
+	}{
+		{"no clientCapabilities", `{"jsonrpc":"2.0","id":1,"method":"tools/list",` +
+			`"params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28"}}}`, mcp.CodeInvalidParams},
+		{"no protocolVersion", `{"jsonrpc":"2.0","id":1,"method":"tools/list",` +
+			`"params":{"_meta":{"io.modelcontextprotocol/clientCapabilities":{}}}}`, mcp.CodeInvalidParams},
+		{"discover without _meta", `{"jsonrpc":"2.0","id":1,"method":"server/discover"}`, mcp.CodeInvalidParams},
+		{"handshake-era request", `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`, 0},
+		{"handshake ping", `{"jsonrpc":"2.0","id":1,"method":"ping"}`, 0},
+		{"complete _meta", `{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{` + statelessMeta + `}}`, 0},
+	}
+	for _, c := range cases {
+		if got := rpcErrorCode(t, srv, c.body); got != c.want {
+			t.Errorf("%s: error code %d, want %d", c.name, got, c.want)
+		}
+	}
+	legacy := mcp.NewServer(mcp.ServerInfo{Name: "l", Version: "1"}, mcp.WithRevision(mcp.Revision20251125))
+	legacy.RegisterTool(mcp.Tool{Name: "t", ReadOnly: true}, nil)
+	if got := rpcErrorCode(t, legacy, cases[0].body); got != 0 {
+		t.Errorf("2025-11-25 server: error code %d, want none", got)
+	}
+}
+
+func TestRev20260728HTTPMissingMetaIs400(t *testing.T) {
+	srv := newRev20260728Server()
+	assertRawHTTPStatusAndCode(t, srv, "", `{"jsonrpc":"2.0","id":1,"method":"tools/list",`+
+		`"params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28"}}}`,
+		nil, http.StatusBadRequest, mcp.CodeInvalidParams)
+	assertRawHTTPStatusAndCode(t, srv, "", `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`,
+		map[string]string{mcp.HeaderProtocolVersion: mcp.Revision20260728},
+		http.StatusBadRequest, mcp.CodeInvalidParams)
 }

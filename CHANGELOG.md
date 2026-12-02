@@ -29,6 +29,13 @@ release stream with its first signed tag.
   `io.modelcontextprotocol/clientCapabilities`, plus `clientInfo`. A
   conforming server rejects a request without them. `initialize`, and
   clients on an older revision, are unchanged.
+- **The server rejects a `2026-07-28` request missing its `_meta`**: a
+  request that names the revision (in `_meta`, in the `MCP-Protocol-Version`
+  header, or by calling `server/discover`) but omits the protocol version or
+  the client capabilities is answered `-32602`, with HTTP `400` over
+  Streamable HTTP. The server used to answer it, assuming capabilities the
+  client never declared. Requests from handshake-revision clients, which
+  carry no `_meta`, are still served.
 
 ## [0.0.10] - 2026-11-13
 

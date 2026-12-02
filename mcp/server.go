@@ -259,6 +259,9 @@ func (s *Server) HandleJSON(ctx context.Context, raw []byte) ([]byte, error) {
 	if len(req.ID) == 0 {
 		return nil, nil
 	}
+	if rpcErr := s.requestMetaError(req.Method, req.Params, ""); rpcErr != nil {
+		return marshalError(req.ID, rpcErr.Code, rpcErr.Message, rpcErr.Data)
+	}
 	res, rpcErr := s.dispatch(ctx, req.Method, req.Params)
 	if rpcErr != nil {
 		return marshalError(req.ID, rpcErr.Code, rpcErr.Message, rpcErr.Data)
