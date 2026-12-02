@@ -65,8 +65,10 @@ func (s *Server) handleDiscover() (DiscoverResult, *RPCError) {
 	}
 	infoCopy := s.info
 	var meta *DiscoverMeta
+	var ttl *int
 	if hasHints {
 		meta = &DiscoverMeta{ServerInfo: &infoCopy, TTLMs: ttlMs, CacheScope: scope}
+		ttl = &ttlMs
 	}
 	out := DiscoverResult{
 		ResultType:        ResultTypeComplete,
@@ -75,6 +77,8 @@ func (s *Server) handleDiscover() (DiscoverResult, *RPCError) {
 		ServerInfo:        s.info,
 		Capabilities:      s.capabilitiesLocked(),
 		Instructions:      s.instructions,
+		TTLMs:             ttl,
+		CacheScope:        scope,
 		Meta:              meta,
 	}
 	s.populateDiscoverListsLocked(&out)
@@ -234,7 +238,23 @@ func (s *Server) handleResourcesRead(ctx context.Context, params json.RawMessage
 	if err != nil {
 		return nil, &RPCError{Code: CodeInternalError, Message: err.Error()}
 	}
-	return ReadResourceResult{Contents: []ResourceContents{contents}}, nil
+	return s.readResult(contents)
+}
+
+// readResult wraps contents in a resources/read result carrying the
+// SEP-2549 cache hints a 2026-07-28 server states.
+func (s *Server) readResult(contents ResourceContents) (any, *RPCError) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	out := ReadResourceResult{Contents: []ResourceContents{contents}}
+	ttlMs, scope, hasHints, rpcErr := s.listHintsLocked()
+	if rpcErr != nil {
+		return nil, rpcErr
+	}
+	if hasHints {
+		out.TTLMs, out.CacheScope = &ttlMs, scope
+	}
+	return out, nil
 }
 
 func (s *Server) lookupResourceHandler(uri string) ResourceHandler {

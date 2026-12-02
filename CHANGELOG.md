@@ -36,6 +36,10 @@ release stream with its first signed tag.
   Streamable HTTP. The server used to answer it, assuming capabilities the
   client never declared. Requests from handshake-revision clients, which
   carry no `_meta`, are still served.
+- **SEP-2549 cache hints on `server/discover` and `resources/read`**:
+  `server/discover` stated `ttlMs` and `cacheScope` only under `_meta`, and
+  `resources/read` stated neither. Both now carry them at the top level of the
+  result, as the list methods already did.
 
 ## [0.0.10] - 2026-11-13
 

@@ -188,3 +188,16 @@ func TestRev20260728HTTPMissingMetaIs400(t *testing.T) {
 		map[string]string{mcp.HeaderProtocolVersion: mcp.Revision20260728},
 		http.StatusBadRequest, mcp.CodeInvalidParams)
 }
+
+func TestRev20260728CacheHintsOnEveryListAndRead(t *testing.T) {
+	srv := newRev20260728Server()
+	for _, c := range rev20260728Calls {
+		if c.method == "tools/call" || c.method == "prompts/get" {
+			continue
+		}
+		res := statelessCall(t, srv, c.method, c.params)
+		if string(res["ttlMs"]) != "300000" || string(res["cacheScope"]) != `"public"` {
+			t.Errorf("%s: ttlMs=%s cacheScope=%s, want 300000 \"public\"", c.method, res["ttlMs"], res["cacheScope"])
+		}
+	}
+}
