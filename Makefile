@@ -3,9 +3,9 @@
 
 PASSMCP_BIN ?= /Users/seb/Code/Public/Go/passmcp/build/passmcp
 
-.PHONY: check test test-race lint reuse family lockstep example conformance
+.PHONY: check test test-race lint fuzz reuse family lockstep example conformance
 
-check: test test-race lint reuse family lockstep example conformance
+check: test test-race lint fuzz reuse family lockstep example conformance
 
 test:
 	go test -count=1 ./... -cover
@@ -16,6 +16,13 @@ test-race:
 lint:
 	@test -z "$$(gofmt -l .)" || (echo "gofmt needed:" && gofmt -l . && exit 1)
 	golangci-lint run ./...
+
+# Each fuzz target for FUZZTIME: the parsers that read what a peer sends.
+FUZZTIME ?= 10s
+fuzz:
+	go test ./mcp -run '^$$' -fuzz '^FuzzHandleJSON$$' -fuzztime $(FUZZTIME)
+	go test ./oauth -run '^$$' -fuzz '^FuzzParseWWWAuthenticate$$' -fuzztime $(FUZZTIME)
+	go test ./attest -run '^$$' -fuzz '^FuzzVerifyTarget$$' -fuzztime $(FUZZTIME)
 
 reuse:
 	reuse lint
