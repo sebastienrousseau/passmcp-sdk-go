@@ -21,6 +21,9 @@ release stream with its first signed tag.
   `tools/call`, `resources/read` and `prompts/get` results carried none.
   Every result now carries `"complete"` unless the handler set its own.
   Results of the removed `initialize` and `ping` keep their older shape.
+- **Every `2026-07-28` result names its server**: results carry
+  `io.modelcontextprotocol/serverInfo` under `_meta`, as the revision
+  recommends; only `server/discover` did before.
 
 ## [0.0.10] - 2026-11-13
 

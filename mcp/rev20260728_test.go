@@ -66,3 +66,16 @@ func TestRev20260728EveryResultCarriesResultTypeComplete(t *testing.T) {
 		}
 	}
 }
+
+func TestRev20260728EveryResultCarriesServerInfoMeta(t *testing.T) {
+	srv := newRev20260728Server()
+	for _, c := range rev20260728Calls {
+		res := statelessCall(t, srv, c.method, c.params)
+		var meta map[string]json.RawMessage
+		_ = json.Unmarshal(res["_meta"], &meta)
+		var info mcp.ServerInfo
+		if err := json.Unmarshal(meta[mcp.MetaServerInfo], &info); err != nil || info.Name != "typed-srv" {
+			t.Errorf("%s: _meta[%s] = %s", c.method, mcp.MetaServerInfo, meta[mcp.MetaServerInfo])
+		}
+	}
+}
