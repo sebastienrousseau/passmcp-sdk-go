@@ -261,3 +261,17 @@ func TestRev20260728HTTPClientMirrorsMcpName(t *testing.T) {
 		t.Fatalf("Mcp-Name headers = %q, want %q", names, want)
 	}
 }
+
+func TestRev20260728StatelessRequestsBypassSessions(t *testing.T) {
+	srv := newRev20260728Server()
+	mcp.WithSessions(true)(srv)
+	list := `{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{` + statelessMeta + `}}`
+	req := httptest.NewRequest(http.MethodPost, "https://mcp.example.com/mcp", strings.NewReader(list))
+	rec := httptest.NewRecorder()
+	srv.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || rec.Header().Get(mcp.HeaderSessionID) != "" {
+		t.Fatalf("stateless tools/list: status %d, Mcp-Session-Id %q, body %s",
+			rec.Code, rec.Header().Get(mcp.HeaderSessionID), rec.Body.String())
+	}
+	assertRawHTTPStatus(t, srv, `{"jsonrpc":"2.0","id":2,"method":"tools/list"}`, nil, http.StatusNotFound)
+}

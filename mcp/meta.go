@@ -21,12 +21,7 @@ func (s *Server) requestMetaError(method string, params json.RawMessage, headerV
 	if s.Revision() != Revision20260728 || handshakeMethods[method] {
 		return nil
 	}
-	var p struct {
-		Meta map[string]json.RawMessage `json:"_meta"`
-	}
-	_ = json.Unmarshal(params, &p)
-	_, hasVersion := p.Meta[MetaProtocolVersion]
-	_, hasCaps := p.Meta[MetaClientCapabilities]
+	hasVersion, hasCaps := requestMetaKeys(params)
 	stateless := hasVersion || hasCaps || method == "server/discover" || headerVersion == Revision20260728
 	if !stateless || (hasVersion && hasCaps) {
 		return nil
@@ -48,4 +43,16 @@ func missingMetaKeys(hasVersion, hasCaps bool) []string {
 		missing = append(missing, MetaClientCapabilities)
 	}
 	return missing
+}
+
+// requestMetaKeys reports which of the two required 2026-07-28 keys a
+// request's params._meta carries.
+func requestMetaKeys(params json.RawMessage) (hasVersion, hasCaps bool) {
+	var p struct {
+		Meta map[string]json.RawMessage `json:"_meta"`
+	}
+	_ = json.Unmarshal(params, &p)
+	_, hasVersion = p.Meta[MetaProtocolVersion]
+	_, hasCaps = p.Meta[MetaClientCapabilities]
+	return hasVersion, hasCaps
 }

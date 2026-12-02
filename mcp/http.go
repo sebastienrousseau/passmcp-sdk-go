@@ -157,7 +157,7 @@ func (s *Server) enforceHTTPSession(w http.ResponseWriter, r *http.Request, req 
 	s.mu.RLock()
 	enabled := s.sessionsEnabled
 	s.mu.RUnlock()
-	if !enabled {
+	if !enabled || s.isStatelessRequest(req) {
 		return true
 	}
 	if req.Method == "initialize" && len(req.ID) > 0 {
@@ -170,6 +170,13 @@ func (s *Server) enforceHTTPSession(w http.ResponseWriter, r *http.Request, req 
 		return false
 	}
 	return true
+}
+
+// isStatelessRequest reports whether req is a 2026-07-28 request, which
+// carries its own context in _meta and has no session to belong to.
+func (s *Server) isStatelessRequest(req rpcRequest) bool {
+	hasVersion, _ := requestMetaKeys(req.Params)
+	return hasVersion && s.Revision() == Revision20260728
 }
 
 func (s *Server) httpStatusForResponse(resp []byte) int {

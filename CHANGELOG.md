@@ -47,6 +47,11 @@ release stream with its first signed tag.
   `HTTPTransport` with `WithStatelessHeaders` now sends `Mcp-Name` for
   `tools/call`, `prompts/get` and `resources/read`, encoding values HTTP
   cannot carry verbatim.
+- **`WithSessions` no longer blocks `2026-07-28` clients**: with sessions
+  enabled, every request without an `Mcp-Session-Id` got HTTP `404`, so a
+  `2026-07-28` client, which has no session, could not call the server.
+  Requests carrying `2026-07-28` `_meta` now bypass the session check and get
+  no session id; handshake-revision clients keep the session lifecycle.
 
 ## [0.0.10] - 2026-11-13
 
