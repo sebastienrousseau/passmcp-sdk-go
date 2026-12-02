@@ -40,6 +40,13 @@ release stream with its first signed tag.
   `server/discover` stated `ttlMs` and `cacheScope` only under `_meta`, and
   `resources/read` stated neither. Both now carry them at the top level of the
   result, as the list methods already did.
+- **`Mcp-Name` is validated and mirrored**: `ServeHTTP` now answers HTTP `400`
+  with `-32020` (HeaderMismatch) when an `Mcp-Name` header disagrees with the
+  tool or prompt name or resource URI in the body, decoding the Base64
+  sentinel form (`=?base64?...?=`). Only `MCP-Method` was checked before.
+  `HTTPTransport` with `WithStatelessHeaders` now sends `Mcp-Name` for
+  `tools/call`, `prompts/get` and `resources/read`, encoding values HTTP
+  cannot carry verbatim.
 
 ## [0.0.10] - 2026-11-13
 

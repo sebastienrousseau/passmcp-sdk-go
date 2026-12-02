@@ -20,6 +20,7 @@ import (
 const (
 	HeaderProtocolVersion = "MCP-Protocol-Version"
 	HeaderMethod          = "MCP-Method"
+	HeaderName            = "Mcp-Name"
 	HeaderSessionID       = "Mcp-Session-Id"
 )
 
@@ -125,6 +126,10 @@ func (s *Server) validateHTTPHeaders(w http.ResponseWriter, r *http.Request, req
 	hdrMethod := strings.TrimSpace(r.Header.Get(HeaderMethod))
 	if hdrMethod != "" && hdrMethod != req.Method {
 		writeJSONRPCError(w, http.StatusBadRequest, normalizeID(req.ID), CodeHeaderMismatch, "HeaderMismatch: MCP-Method disagrees with JSON-RPC method")
+		return false
+	}
+	if mcpNameMismatch(r.Header.Get(HeaderName), req) {
+		writeJSONRPCError(w, http.StatusBadRequest, normalizeID(req.ID), CodeHeaderMismatch, "HeaderMismatch: Mcp-Name disagrees with the request target")
 		return false
 	}
 	return true
@@ -279,12 +284,20 @@ func (t *HTTPTransport) applyRequestHeaders(req *http.Request, raw []byte) {
 	}
 	if t.statelessRevision != "" {
 		req.Header.Set(HeaderProtocolVersion, t.statelessRevision)
-		var peek struct {
-			Method string `json:"method"`
-		}
-		if json.Unmarshal(raw, &peek) == nil && peek.Method != "" {
-			req.Header.Set(HeaderMethod, peek.Method)
-		}
+		setRoutingHeaders(req.Header, raw)
+	}
+}
+
+// setRoutingHeaders mirrors the body's method into MCP-Method and, for a
+// method with a named target, the name or URI into Mcp-Name.
+func setRoutingHeaders(h http.Header, raw []byte) {
+	var peek rpcRequest
+	if json.Unmarshal(raw, &peek) != nil || peek.Method == "" {
+		return
+	}
+	h.Set(HeaderMethod, peek.Method)
+	if name, ok := routingName(peek.Method, peek.Params); ok {
+		h.Set(HeaderName, encodeHeaderValue(name))
 	}
 }
 

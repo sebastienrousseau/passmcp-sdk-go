@@ -7,6 +7,8 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"satellion.com/passmcp-sdk-go/mcp"
@@ -199,5 +201,63 @@ func TestRev20260728CacheHintsOnEveryListAndRead(t *testing.T) {
 		if string(res["ttlMs"]) != "300000" || string(res["cacheScope"]) != `"public"` {
 			t.Errorf("%s: ttlMs=%s cacheScope=%s, want 300000 \"public\"", c.method, res["ttlMs"], res["cacheScope"])
 		}
+	}
+}
+
+func TestRev20260728HTTPMcpNameMustMatchBody(t *testing.T) {
+	srv := newRev20260728Server()
+	call := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"inspect",` +
+		`"arguments":{"endpoint":"e","retries":1},` + statelessMeta + `}}`
+	read := `{"jsonrpc":"2.0","id":1,"method":"resources/read","params":{"uri":"doc://readme",` + statelessMeta + `}}`
+	hdr := func(method, name string) map[string]string {
+		return map[string]string{
+			mcp.HeaderProtocolVersion: mcp.Revision20260728,
+			mcp.HeaderMethod:          method,
+			mcp.HeaderName:            name,
+		}
+	}
+	assertRawHTTPStatusAndCode(t, srv, "", call, hdr("tools/call", "other"), http.StatusBadRequest, mcp.CodeHeaderMismatch)
+	assertRawHTTPStatusAndCode(t, srv, "", read, hdr("resources/read", "doc://other"), http.StatusBadRequest, mcp.CodeHeaderMismatch)
+	assertRawHTTPStatusAndCode(t, srv, "", call, hdr("tools/call", "=?base64?!!?="), http.StatusBadRequest, mcp.CodeHeaderMismatch)
+	list := `{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{` + statelessMeta + `}}`
+	assertRawHTTPStatusAndCode(t, srv, "", list, hdr("tools/list", "inspect"), http.StatusBadRequest, mcp.CodeHeaderMismatch)
+	assertRawHTTPStatus(t, srv, call, hdr("tools/call", "inspect"), http.StatusOK)
+	assertRawHTTPStatus(t, srv, read, hdr("resources/read", "=?base64?ZG9jOi8vcmVhZG1l?="), http.StatusOK)
+}
+
+func assertRawHTTPStatus(t *testing.T, h http.Handler, body string, headers map[string]string, want int) {
+	t.Helper()
+	req := httptest.NewRequest(http.MethodPost, "https://mcp.example.com/mcp", strings.NewReader(body))
+	for k, v := range headers {
+		req.Header.Set(k, v)
+	}
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != want {
+		t.Fatalf("status = %d, want %d (body=%s)", rec.Code, want, rec.Body.String())
+	}
+}
+
+func TestRev20260728HTTPClientMirrorsMcpName(t *testing.T) {
+	srv := newRev20260728Server()
+	var names []string
+	rt := handlerRoundTripper{handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get(mcp.HeaderMethod) == "tools/call" || r.Header.Get(mcp.HeaderMethod) == "resources/read" {
+			names = append(names, r.Header.Get(mcp.HeaderName))
+		}
+		srv.ServeHTTP(w, r)
+	})}
+	tr := mcp.NewHTTPTransport("https://mcp.example.com/mcp", rt, mcp.WithStatelessHeaders(mcp.Revision20260728))
+	cli := mcp.NewClient(tr)
+	ctx := context.Background()
+	if _, err := cli.CallTool(ctx, "inspect", map[string]any{"endpoint": "e", "retries": 1}); err != nil {
+		t.Fatalf("CallTool: %v", err)
+	}
+	if _, err := cli.ReadResource(ctx, "doc://réadme"); err == nil {
+		t.Fatal("expected unknown resource error")
+	}
+	want := []string{"inspect", "=?base64?ZG9jOi8vcsOpYWRtZQ==?="}
+	if strings.Join(names, ",") != strings.Join(want, ",") {
+		t.Fatalf("Mcp-Name headers = %q, want %q", names, want)
 	}
 }
