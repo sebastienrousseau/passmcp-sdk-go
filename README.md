@@ -39,7 +39,7 @@
 ## Install
 
 ```sh
-go get satellion.com/passmcp-sdk-go@v0.0.10
+go get satellion.com/passmcp-sdk-go@v0.0.11
 ```
 
 ---
@@ -69,7 +69,7 @@ import (
 )
 
 func main() {
-	srv := mcp.NewServer(mcp.ServerInfo{Name: "billing", Version: "0.0.10"})
+	srv := mcp.NewServer(mcp.ServerInfo{Name: "billing", Version: "0.0.11"})
 	srv.RegisterTool(mcp.Tool{
 		Name:        "health",
 		Description: "Read-only service health check",
@@ -91,7 +91,7 @@ func main() {
 
 ## The passmcp-sdk-go ecosystem
 
-Every component is released at **0.0.10** and moves in lockstep: one version across the family, released together ([docs/ecosystem.md](https://github.com/sebastienrousseau/passmcp/blob/main/docs/ecosystem.md)).
+Every component is released at **0.0.11** and moves in lockstep: one version across the family, released together ([docs/ecosystem.md](https://github.com/sebastienrousseau/passmcp/blob/main/docs/ecosystem.md)).
 
 | Component | Purpose | Use case |
 | :--- | :--- | :--- |

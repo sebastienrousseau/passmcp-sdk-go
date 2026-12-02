@@ -92,7 +92,7 @@ func RequireAttestation(st *attestation.Statement, transport, endpoint string) C
 func NewClient(dispatcher Dispatcher, opts ...ClientOption) *Client {
 	c := &Client{
 		dispatcher: dispatcher,
-		clientInfo: ServerInfo{Name: "passmcp-sdk-go", Version: "0.0.10"},
+		clientInfo: ServerInfo{Name: "passmcp-sdk-go", Version: "0.0.11"},
 		revision:   Revision20260728,
 		tools:      make(map[string]Tool),
 	}
