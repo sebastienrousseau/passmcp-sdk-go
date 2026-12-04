@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastian.rousseau@gmail.com>
+# SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>
 # SPDX-License-Identifier: Apache-2.0
 #
 # The complexity ceilings, against a committed baseline of the functions
@@ -96,7 +96,7 @@ if [ "${1:-}" = "--update" ]; then
   fi
   {
     # REUSE-IgnoreStart
-    echo "# SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastian.rousseau@gmail.com>"
+    echo "# SPDX-FileCopyrightText: 2026 Sebastien Rousseau <sebastienrousseau@users.noreply.github.com>"
     echo "# SPDX-License-Identifier: Apache-2.0"
     # REUSE-IgnoreEnd
     echo "#"
